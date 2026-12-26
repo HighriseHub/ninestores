@@ -970,6 +970,9 @@
 	(hunchentoot:create-regex-dispatcher "^/hhub/hhubprodcatgaddaction" 'com-hhub-transaction-prodcatg-add-action)
 	(hunchentoot:create-regex-dispatcher "^/hhub/hhubdeleteprodcatg" 'dod-controller-delete-product-category)
 	(hunchentoot:create-regex-dispatcher "^/hhub/hhubvendorapprovalpage" 'dod-controller-vendor-approval-page)
+	(hunchentoot:create-regex-dispatcher "^/hhub/hhubcustomerapprovalpage" 'dod-controller-customer-approval-page)
+	(hunchentoot:create-regex-dispatcher "^/hhub/hhubcustomerapproveaction" 'com-hhub-transaction-customer-approve-action)
+	(hunchentoot:create-regex-dispatcher "^/hhub/hhubcustomerrejectaction" 'com-hhub-transaction-customer-reject-action)
 	(hunchentoot:create-regex-dispatcher "^/hhub/hhubvendorapproveaction" 'com-hhub-transaction-vendor-approve-action)
 	(hunchentoot:create-regex-dispatcher "^/hhub/hhubvendorrejectaction" 'com-hhub-transaction-vendor-reject-action)
 	

@@ -451,6 +451,10 @@
   ((message :initarg :message :reader api-not-authenticated-message))
   (:report (lambda (c s) (format s "API unauthenticated: ~A" (api-not-authenticated-message c)))))
 
+(define-condition api-forbidden (error)
+  ((message :initarg :message :reader api-forbidden-message))
+  (:report (lambda (c s) (format s "API forbidden: ~A" (api-forbidden-message c)))))
+
 (defun api-authenticate (route)
   "Establishes the login company (अधिकरण) for this request, or signals 401.
    → THE COMPANY OBJECT itself, not merely T.
@@ -673,6 +677,7 @@
   (typecase condition
     (api-client-error 400)
     (api-not-authenticated 401)
+    (api-forbidden 403)
     (api-no-endpoint 404)
     (t 500)))
 
@@ -680,6 +685,7 @@
   (case status
     (400 "invalid_request")
     (401 "unauthenticated")
+    (403 "forbidden")
     (404 "no_such_endpoint")
     (405 "method_not_allowed")
     (t "internal_error")))
@@ -691,6 +697,7 @@
   (case status
     (400 (api-client-error-message condition))
     (401 (api-not-authenticated-message condition))
+    (403 (api-forbidden-message condition))
     (404 (api-no-endpoint-message condition))
     (t "the request could not be completed")))
 

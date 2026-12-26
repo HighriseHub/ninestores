@@ -531,6 +531,20 @@
 (defun com-hhub-policy-vendor-reject-action (&optional (params nil))
   (com-hhub-policy-vendor-approve-action params))
 
+(defun com-hhub-policy-customer-approval-page (&optional (params nil))
+  :documentation "The customer approval queue is COMPADMIN-only and refuses a suspended tenant."
+  (let* ((company (cdr (assoc "company" params :test 'equal)))
+	 (suspend-flag (and company (slot-value company 'suspend-flag)))
+	 (rolename (cdr (assoc "rolename" params :test 'equal))))
+    (if (and (equal rolename "COMPADMIN") (equal suspend-flag "N")) T NIL)))
+
+(defun com-hhub-policy-customer-approve-action (&optional (params nil))
+  :documentation "Only a COMPADMIN of a live tenant may decide a customer."
+  (com-hhub-policy-customer-approval-page params))
+
+(defun com-hhub-policy-customer-reject-action (&optional (params nil))
+  (com-hhub-policy-customer-approve-action params))
+
 (defun com-hhub-policy-prodcatg-add-action (&optional (params nil))
   (let* ((company (cdr (assoc "company" params :test 'equal)))
 	 (subs-plan (subscription-plan company))

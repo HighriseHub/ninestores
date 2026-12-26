@@ -105,6 +105,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS"
    ;; dod-bl-cus, and dod-ui-cus calls those — so it must load first.
    (:file "customer/nst-dal-Customer")
    (:file "customer/nst-bl-Customer")
+   (:file "customer/nst-bl-cusadmapi")   ; action routes + API bindings for admin customer approval (needs conflodis2 + apidefs2 + nst-bl-Customer).
    (:file "customer/dod-ui-cus")
    (:file "customer/nst-ui-cuswall")
    (:file "customer/nst-ui-prodetpag")

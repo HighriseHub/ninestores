@@ -202,6 +202,7 @@
      ;; Customer
      "customer/nst-dal-Customer.lisp"
      "customer/nst-bl-Customer.lisp"
+     "customer/nst-bl-cusadmapi.lisp"
      ;;
      ;; ⚠ THE TWO ORDER-ADHARA FILES ARE HERE, NOT IN THE ORDER BLOCK ABOVE, AND THE REASON IS
      ;; MEASURED (S7): nst-bl-ordh.lisp calls nst-select-customer-by-id (the document prefix is
