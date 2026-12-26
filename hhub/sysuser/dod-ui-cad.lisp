@@ -22,8 +22,10 @@
 		       (:li :class "nav-item"
 			    (:a :href "hhubcadindex" :class "nav-link link-body-emphasis"    
 				(:i :class "fa-solid fa-house")  "Home"))
-		       (:li :class "nav-item" (:a :href "/hhub/dasproductapprovals" :class "nav-link link-body-emphasis"    
+		       (:li :class "nav-item" (:a :href "/hhub/hhubcustomerapprovalpage" :class "nav-link link-body-emphasis"    
 						  " Customer Approvals"))
+		       (:li :class "nav-item" (:a :href "/hhub/dasproductapprovals" :class "nav-link link-body-emphasis"    
+						  " Product Approvals"))
 		       (:li :class "nav-item"  (:a :href "/hhub/hhubvendorapprovalpage" :class "nav-link link-body-emphasis"    
 						   " Vendor Approvals"))))))))
 
@@ -486,7 +488,136 @@
        (cl-who:str (display-approval-tiles pendingvendors 'vendor-approval-card :tile-class "nst-approval-tile nst-approval-tile--double"))))))
 
 
+(defun dod-controller-customer-approval-page ()
+  :documentation "Company-admin queue of B2B customers awaiting approval, behind the ABAC PEP."
+  (with-cad-session-check
+    (let ((params nil))
+      (setf params (acons "uri" (hunchentoot:request-uri*) params))
+      (setf params (acons "rolename" (com-hhub-attribute-role-name) params))
+      (setf params (acons "company" (get-login-company) params))
+      (with-hhub-transaction "com-hhub-transaction-customer-approval-page" params
+	(let ((pending (select-pending-customers-for-tenant (get-login-tenant-id))))
+	  (with-standard-compadmin-page-v2 "New customer approval"
+	    (welcomemessage (get-login-user-name))
+	    (:hr)
+	    (with-html-div-row
+	      (with-html-div-col (:h4 "Pending Customer Approvals"))
+	      (with-html-div-col :align "right"
+		(:span :class "badge" (cl-who:str (format nil "~A" (length pending))))))
+	    (:hr)
+	    (cl-who:str (display-approval-tiles pending 'customer-approval-card
+						:tile-class "nst-approval-tile nst-approval-tile--double"))))))))
 
+
+;;; The action controller → model → action route → redirect. The model calls the SAME
+;;; action route the JSON API binds, so there is one implementation of the law.
+(defun nst-cusadm-dispatch (route-key plist)
+  :documentation "Run an admin customer action route in-process; the dispatcher's trace line
+is swallowed so it cannot leak into the page being rendered."
+  (let ((*standard-output* (make-string-output-stream)))
+    (dispatch-route2 route-key plist :raw t)))
+
+(defun create-model-for-customerapproveaction ()
+  (let ((params nil))
+    (setf params (acons "uri" (hunchentoot:request-uri*) params))
+    (setf params (acons "rolename" (com-hhub-attribute-role-name) params))
+    (setf params (acons "company" (get-login-company) params))
+    (with-hhub-transaction "com-hhub-transaction-customer-approve-action" params
+      (let ((id (hunchentoot:parameter "customer-id")))
+	(when id (nst-cusadm-dispatch 'route-cusadm-approve (list :row-id id))))
+      (function (lambda () "/hhub/hhubcustomerapprovalpage")))))
+
+(defun com-hhub-transaction-customer-approve-action ()
+  (with-cad-session-check
+    (let ((uri (with-mvc-redirect-ui #'create-model-for-customerapproveaction
+				     #'create-widgets-for-genericredirect)))
+      (hunchentoot:redirect (format nil "~A" uri)))))
+
+(defun create-model-for-customerrejectaction ()
+  (let ((params nil))
+    (setf params (acons "uri" (hunchentoot:request-uri*) params))
+    (setf params (acons "rolename" (com-hhub-attribute-role-name) params))
+    (setf params (acons "company" (get-login-company) params))
+    (with-hhub-transaction "com-hhub-transaction-customer-reject-action" params
+      (let ((id (hunchentoot:parameter "customer-id"))
+	    (reason (hunchentoot:parameter "reason")))
+	(when id
+	  (nst-cusadm-dispatch 'route-cusadm-reject (list :row-id id :reason reason))))
+      (function (lambda () "/hhub/hhubcustomerapprovalpage")))))
+
+(defun com-hhub-transaction-customer-reject-action ()
+  (with-cad-session-check
+    (let ((uri (with-mvc-redirect-ui #'create-model-for-customerrejectaction
+				     #'create-widgets-for-genericredirect)))
+      (hunchentoot:redirect (format nil "~A" uri)))))
+
+
+(defun modal.customer-approve-html (cust-id)
+  (cl-who:with-html-output (*standard-output* nil)
+    (with-html-form "form-customerapprove" "hhubcustomerapproveaction"
+      (:div :class "form-group" :style "display: none"
+	    (:input :class "form-control" :name "customer-id" :value cust-id :type "text" :readonly T))
+      (:p "Approve this customer? They will be able to sign in and place orders.")
+      (:button :class "btn btn-success" :type "submit" "Approve Customer"))))
+
+(defun modal.customer-reject-html (cust-id)
+  (cl-who:with-html-output (*standard-output* nil)
+    (with-html-form "form-customerreject" "hhubcustomerrejectaction"
+      (:div :class "form-group" :style "display: none"
+	    (:input :class "form-control" :name "customer-id" :value cust-id :type "text" :readonly T))
+      (:div :class "form-group"
+	    (:label :for "reason" "Reason (sent to the customer)")
+	    (:textarea :class "form-control" :name "reason" :rows "3" :required T
+		       :placeholder "Tell the customer why this account was not approved."))
+      (:button :class "btn btn-danger" :type "submit" "Reject Customer"))))
+
+
+(defun customer-approval-card (customer-instance)
+  "One pending B2B customer tile, with the approve/reject actions."
+  (let* ((name        (or (slot-value customer-instance 'name) ""))
+	 (bizname     (or (slot-value customer-instance 'legal-company-name) ""))
+	 (phone       (or (slot-value customer-instance 'phone) ""))
+	 (email       (or (slot-value customer-instance 'email) ""))
+	 (gst         (and (slot-boundp customer-instance 'gstin)
+			   (slot-value customer-instance 'gstin)))
+	 (cust-id     (slot-value customer-instance 'row-id))
+	 (other-store (select-company-by-id (slot-value customer-instance 'tenant-id)))
+	 (store-name  (if other-store (slot-value other-store 'name) "")))
+    (cl-who:with-html-output (*standard-output* nil)
+      (with-html-card (:title (cl-who:str (cl-who:escape-string name))
+			   :card-classes '("card" "h-100" "border-0" "shadow-sm" "rounded-4" "nst-approval-card--lg")
+			   :body-classes '("card-body" "text-start"))
+	(:span :class "nst-approval-avatar" (cl-who:str (nst-initials name)))
+	(:span :class "nst-approval-badges"
+	       (:span :class "badge bg-warning text-dark" "Awaiting approval"))
+	(:span :class "nst-approval-meta"
+	       (:i :class "fa-regular fa-building")
+	       (:span (cl-who:str (cl-who:escape-string (if (plusp (length bizname)) bizname "Business name not given")))))
+	(:span :class "nst-approval-meta"
+	       (:i :class "fa-solid fa-store")
+	       (:span (cl-who:str (cl-who:escape-string store-name))))
+	(:span :class "nst-approval-meta"
+	       (:i :class "fa-solid fa-phone")
+	       (:span (cl-who:str (cl-who:escape-string phone))))
+	(when (plusp (length email))
+	  (cl-who:htm
+	   (:span :class "nst-approval-meta"
+		  (:i :class "fa-regular fa-envelope")
+		  (:span (cl-who:str (cl-who:escape-string email))))))
+	(:span :class "nst-approval-meta"
+	       (:i :class "fa-solid fa-receipt")
+	       (:span (cl-who:str (cl-who:escape-string (if gst (format nil "GSTIN ~A" gst) "GSTIN not provided")))))
+	(:span :class "nst-approval-actions"
+	       (:button :type "button" :class "btn btn-success flex-fill"
+			:data-bs-toggle "modal" :data-bs-target (format nil "#cus-approve-~A" cust-id)
+			(:i :class "fa-regular fa-thumbs-up me-1") "Approve")
+	       (:button :type "button" :class "btn btn-outline-danger flex-fill"
+			:data-bs-toggle "modal" :data-bs-target (format nil "#cus-reject-~A" cust-id)
+			(:i :class "fa-solid fa-ban me-1") "Reject")))
+      (modal-dialog-v2 (format nil "cus-approve-~A" cust-id) "Approve Customer"
+		       (modal.customer-approve-html cust-id))
+      (modal-dialog-v2 (format nil "cus-reject-~A" cust-id) "Reject Customer"
+		       (modal.customer-reject-html cust-id)))))
 (defun vendor-approval-card (vendor-instance)
   "The DOUBLE-SIZED copy of vendor-card-for-approval, used by hhubvendorapprovalpage: same
    information and the same approve/reject modals, rendered in a tile that spans two grid

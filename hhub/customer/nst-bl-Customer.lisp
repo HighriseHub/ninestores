@@ -743,6 +743,74 @@
                   :order-by (list (list sort-col sort-dir))
                   :limit 200
                   :caching *dod-database-caching* :flatp t)));
+
+;;; The company administrator's queue: STANDARD buyers who cannot sign in yet.
+(defun select-pending-customers-for-tenant (tenant-id)
+  :documentation "Pending B2B customers of TENANT-ID, in the order they registered.
+Guests, deleted rows and already-decided rows are excluded."
+  (clsql:select 'dod-cust-profile
+                :where [and [= [:tenant-id] tenant-id]
+                            [= [:cust-type] "STANDARD"]
+                            [= [:deleted-state] "N"]
+                            [= [:active-flag] "Y"]
+                            [= [:approved-flag] "N"]
+                            [= [:approval-status] "PENDING"]]
+                :order-by '(([:row-id] :asc))
+                :caching *dod-database-caching* :flatp t))
+
+(defun nst-customer-actor-phone (ctx)
+  :documentation "The deciding administrator's phone, taken from the session actor. NIL for
+a non-user caller (REPL, scheduler) — never read from the request body."
+  (let ((actor (domain-ctx-actor ctx)))
+    (and actor (typep actor 'standard-object)
+	 (slot-exists-p actor 'phone-mobile)
+	 (slot-boundp actor 'phone-mobile)
+	 (slot-value actor 'phone-mobile))))
+
+(defun nst-pending-customer-row (row-id company)
+  :documentation "The customer row to decide, or NIL when it is absent, deleted or another
+tenant's row — nst-select-customer-by-id already scopes by tenant, state and active flag."
+  (let ((id (ignore-errors (parse-integer (princ-to-string row-id)))))
+    (and id (nst-select-customer-by-id id company))))
+
+(defun nst-customer-decision-blocker (row-id company)
+  :documentation "NIL when ROW-ID is a PENDING customer of COMPANY, else the sentinel to return.
+The state machine is the law: only N/PENDING can be decided."
+  (let ((dbobj (nst-pending-customer-row row-id company)))
+    (cond
+      ((null dbobj)
+       (make-instance 'nst-entity-nil :tenant-id (slot-value company 'row-id)
+		      :reason (format nil "No live customer ~A in this tenant" row-id)))
+      ((not (and (equal "N" (slot-value dbobj 'approved-flag))
+		 (equal "PENDING" (slot-value dbobj 'approval-status))))
+       (make-instance 'nst-response-contradiction
+		      :params (list :reason (format nil "Customer ~A is already ~A/~A"
+						    row-id
+						    (slot-value dbobj 'approved-flag)
+						    (slot-value dbobj 'approval-status)))))
+      (t nil))))
+
+(defun approve-customer (row-id ctx)
+  :documentation "Grant a pending B2B customer access: sets the login gate flags and records the
+approving administrator. C3 is not wired yet — the mail lands with the template."
+  (let* ((company (domain-ctx-tenant ctx))
+	 (blocker (nst-customer-decision-blocker row-id company)))
+    (or blocker
+	(!update 'nst-customer (princ-to-string row-id) ctx
+		 :approved-flag "Y" :approval-status "APPROVED"
+		 :approved-by (nst-customer-actor-phone ctx)))))
+
+(defun reject-customer (row-id ctx reason)
+  :documentation "Refuse a pending B2B customer and store the reason the administrator gave.
+C4 is not wired yet — the mail lands with the template."
+  (let* ((company (domain-ctx-tenant ctx))
+	 (blocker (nst-customer-decision-blocker row-id company)))
+    (or blocker
+	(!update 'nst-customer (princ-to-string row-id) ctx
+		 :approved-flag "N" :approval-status "REJECTED"
+		 :approved-by (nst-customer-actor-phone ctx)
+		 :rejection-reason reason))))
+
 ;;; domain->response — the OUT ferry. Copies the island entity into the
 ;;; outbound boundary model. Shared for a list via domain->response-list.
 (defmethod domain->response ((entity nst-customer) (ctx domain-ctx))
