@@ -21,6 +21,7 @@ transaction seam does not run ABAC yet, so the action verb is the last place tha
   (let ((tenant-id (slot-value (domain-ctx-tenant ctx) 'row-id)))
     (mapcar (lambda (dbobj)
 	      (let ((entity (make-instance 'nst-customer :tenant-id tenant-id)))
+		(setf (company entity) (domain-ctx-tenant ctx))
 		(nst-copy-customer-dbtodomain dbobj entity)
 		entity))
 	    (select-pending-customers-for-tenant tenant-id))))

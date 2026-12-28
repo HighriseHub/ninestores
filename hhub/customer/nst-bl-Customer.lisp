@@ -702,6 +702,7 @@
         (make-instance 'nst-entity-nil :tenant-id tenant-id
                        :reason (format nil "Customer row-id ~A not found" row-id))
         (let ((entity (make-instance 'nst-customer :tenant-id tenant-id)))
+          (setf (company entity) (domain-ctx-tenant ctx))
           (nst-copy-customer-dbtodomain dbobj entity)          ;; hydrate current state
           ;; R1/R3 -- DOC_PREFIX is an IDENTITY, not a label: validate the value and freeze
           ;; it once a document carries it, BEFORE anything is written. The current value
@@ -769,9 +770,9 @@ a non-user caller (REPL, scheduler) — never read from the request body."
 
 (defun nst-pending-customer-row (row-id company)
   :documentation "The customer row to decide, or NIL when it is absent, deleted or another
-tenant's row — nst-select-customer-by-id already scopes by tenant, state and active flag."
+tenant's row. The lookup is tenant-scoped by nst-select-customer-by-id."
   (let ((id (ignore-errors (parse-integer (princ-to-string row-id)))))
-    (and id (nst-select-customer-by-id id company))))
+    (and id (nst-select-customer-by-id id (slot-value company 'row-id)))))
 
 (defun nst-customer-decision-blocker (row-id company)
   :documentation "NIL when ROW-ID is a PENDING customer of COMPANY, else the sentinel to return.
