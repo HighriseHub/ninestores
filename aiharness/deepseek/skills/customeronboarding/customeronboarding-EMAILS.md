@@ -3,8 +3,8 @@
 **Read this when:** you are writing, wiring or reviewing a B2B buyer onboarding email — "which mail
 goes out when", "what tokens", "who approves", "why did the buyer get nothing".
 
-> **Status 2026-10-23: C1 BUILT and sending-path wired; C2–C4 SPEC ONLY.** The approval endpoints
-> C3/C4 will fire from are not built yet — see `customeronboarding-ADMIN-API.md` §10.
+> **Status 2026-12-27: C1 and C2 BUILT and wired; C3–C4 SPEC ONLY.** The approval endpoints and
+> queue C2 links to are built (`9dcafae`). C3/C4 still wait on their templates.
 > Scope was narrowed to the customer slice: vendors/products/categories/profile are out.
 
 ---
@@ -15,7 +15,8 @@ goes out when", "what tokens", "who approves", "why did the buyer get nothing".
   `hhub/email/templates/*.html` at boot and senders use `nst-cached-email-template`. Editing copy
   therefore needs an **image restart**. Deliberate: these mails are stable.
 - **Actor:** `:customer` — "Customer Email Actor" (`core/nst-server-context.lisp`), responsible for
-  onboarding **and** customer order mail. It exists; C7 does not yet.
+  onboarding **and** customer order mail. It exists; C7 does not yet. **C2 goes to `:admin`**
+  (the tenant's company administrators), mirroring E2.
 - Constant + sender + audit line follow the vendor pattern exactly:
   `*HHUB-CUSTOMER-REGISTERED-TEMPLATE-FILE*`, `[customer-onboarding] C1 -> <address>` in
   `ninestores-busfunctions.log`, and `send-email-async … :persona :customer`.
@@ -44,17 +45,23 @@ This email is your receipt"; account table (store/phone/email); next steps (1 ad
 2 we email you on approval, **you cannot sign in until then**, no password — phone + one-time code);
 escape hatch to `support@ninestores.in`.
 
-### C2 — `cust-admin-pending.html` · "someone is waiting on you" (NEXT)
+### C2 — `cust-admin-pending.html` · "someone is waiting on you"
+
+**Status: BUILT 2026-12-27** — template + constant `*HHUB-CUSTOMER-ADMIN-PENDING-TEMPLATE-FILE*`
++ `send-customer-admin-pending-email` (`registration.lisp:178`) + call site immediately after C1
+(`dod-ui-cus.lisp:1869`). Queued `:persona :admin`.
 
 | | |
 |---|---|
 | Trigger | same call site as C1, immediately after it |
-| To | tenant `COMPADMIN` emails — reuse `select-compadmin-emails-for-tenant` (`sysuser/dod-bl-usr.lisp`) |
-| Subject | `Approval needed — %CustomerName% wants to buy from %CompanyName%` |
-| Tokens | `%CustomerName% %CustomerPhone% %CustomerEmail% %CompanyName% %GSTINLine% %QueueUrl% %PendingCount%` |
-| Needs | the customer approval page (`/hhub/hhubcustomerapprovalpage`) — **not built**; `%QueueUrl%` is a dead link until step 5 lands |
+| To | tenant `COMPADMIN` emails — `select-compadmin-emails-for-tenant` (`sysuser/dod-bl-usr.lisp`) |
+| Subject | `Approval needed - %CustomerName% wants to buy from %CompanyName%` |
+| Tokens | `%CustomerName% %CustomerPhone% %CustomerEmail% %CompanyName% %GSTINLine% %QueueUrl% %PendingCount% %SupportEmail%` |
+| Queue link | `%QueueUrl%` = `<siteurl>/hhub/hhubcustomerapprovalpage` — the queue is built |
+| Audit | `[customer-onboarding] C2 -> <admin emails> (admin of tenant … customer …)` |
 
-Send one mail per registration, never a digest — the latency is the bug.
+Send one mail per registration, never a digest — the latency is the bug. `%PendingCount%` is
+`(length (select-pending-customers-for-tenant tenant-id))` after the insert, so it includes the new row.
 
 ### C3 — `cust-approved.html` · "you can sign in now"
 
@@ -81,12 +88,12 @@ Send one mail per registration, never a digest — the latency is the bug.
 ## 3. Order of arrival
 
 ```
-register ──► C1 (buyer: "pending") ──► C2 (admin: "act")     ← C2 not built
+register ──► C1 (buyer: "pending") ──► C2 (admin: "act")     ← both built
 admin approves ──► C3 (buyer: "live")                        ← C3 not built
 admin rejects  ──► C4 (buyer: "why")                         ← C4 not built
 ```
 
-## 4. Deferred (do not build until C2–C4 are green)
+## 4. Deferred (do not build until C3–C4 are green)
 
 `cust-profile-incomplete` (KYC nudge, needs a scheduler), credit-request mails, `cust-signin-help`
 (no status page), `cust-order-placed` (C7 — then wire it to `:persona :customer`, and the vendor

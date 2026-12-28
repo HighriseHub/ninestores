@@ -52,6 +52,7 @@
 (defvar *HHUB-VENDOR-REJECTED-TEMPLATE-FILE* "vend-rejected.html")
 (defvar *HHUB-VENDOR-STATUS-TEMPLATE-FILE* "vend-status.html")
 (defvar *HHUB-CUSTOMER-REGISTERED-TEMPLATE-FILE* "cust-registered.html")
+(defvar *HHUB-CUSTOMER-ADMIN-PENDING-TEMPLATE-FILE* "cust-admin-pending.html")
 (defvar *HHUB-TERMSANDCONDITIONS-FILE* "tnc.html")
 (defvar *HHUB-PRIVACY-FILE* "privacy.html")
 (defvar *HHUB-STATIC-FILES* "/home/ubuntu/ninestores/site/public")

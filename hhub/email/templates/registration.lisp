@@ -175,6 +175,35 @@
 	(send-email-async to (format nil "Registration received - ~A on Nine Stores" cmpname)
 			 body nil :persona :customer)))))
 
+(defun send-customer-admin-pending-email (customer company)
+  :documentation "Customer onboarding C2: tell each COMPANY ADMINISTRATOR that a customer is waiting on them.
+One mail per registration, on the admin persona actor; the row is already committed."
+  (let* ((tenant-id (slot-value company 'row-id))
+	 (cmpname (slot-value company 'name))
+	 (cname (slot-value customer 'name))
+	 (cemail (slot-value customer 'email))
+	 (gst (and (slot-boundp customer 'gstin) (slot-value customer 'gstin)))
+	 (pending (ignore-errors (length (select-pending-customers-for-tenant tenant-id))))
+	 (recipients (select-compadmin-emails-for-tenant tenant-id)))
+    (hhub-log-message (format nil "~&[customer-onboarding] C2 -> ~A (admin of tenant ~A ~A, customer ~A)~%"
+			      recipients tenant-id cmpname cname))
+    (when recipients
+      (let ((templ-str (nst-cached-email-template *HHUB-CUSTOMER-ADMIN-PENDING-TEMPLATE-FILE*)))
+	(dolist (admin-email recipients)
+	  (let ((body (hhub-fill-email-template templ-str
+						(list (cons "%CustomerName%" cname)
+						      (cons "%CompanyName%" cmpname)
+						      (cons "%CustomerPhone%" (slot-value customer 'phone))
+						      (cons "%CustomerEmail%" cemail)
+						      (cons "%GSTINLine%" (if gst (format nil "GSTIN: ~A" gst) "GSTIN: not provided"))
+						      (cons "%QueueUrl%" (format nil "~A/hhub/hhubcustomerapprovalpage" *siteurl*))
+						      (cons "%PendingCount%" pending)
+						      (cons "%SupportEmail%" *HHUBSUPPORTEMAIL*)))))
+	    (send-email-async admin-email
+			      (format nil "Approval needed - ~A wants to buy from ~A" cname cmpname)
+			      body nil :persona :admin))))
+      (and recipients t))))
+
 (defun send-vendor-registered-email (vendor company)
   :documentation "Vendor onboarding E1: the row is committed, the company administrator holds the approval, and the vendor cannot sign in yet. A mail failure must never roll back the registration."
   (let ((to (slot-value vendor 'email))
