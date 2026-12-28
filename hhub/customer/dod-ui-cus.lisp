@@ -1865,6 +1865,8 @@ window.addEventListener('DOMContentLoaded',function(){var z=document.getElementB
 	   (clsql:update-records-from-instance customer)
 	   ;; 2  C1: buyer-specific mail, not the legacy B2C welcome (see customeronboarding-EMAILS.md)
 	   (send-customer-registered-email customer company)
+	   ;; C2: the company administrator is told, or nobody ever approves
+	   (send-customer-admin-pending-email customer company)
 	   ;; 3
 	   (with-no-navbar-page "Welcome to Nine Stores platform"
 	     (:h3 (cl-who:str(format nil "Your record has been successfully added" )))

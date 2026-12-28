@@ -236,13 +236,13 @@ Recorded, not built. Phase 1 is exercised from the CompAdmin session only.
 
 1. Migration + backfill — **DONE 2026-10-22** (`22102026-customer-approval`, applied).
 2. Domain field `rejection-reason` on `dod-cust-profile`, `nst-customer`, response model — **DONE**.
-3. `select-pending-customers-for-tenant` + `approve-customer` + `reject-customer` + the PENDING guard. **← next**
-4. `nst-bl-cusadmapi.lisp` — 3 verbs, 3 action routes, 3 API bindings.
-5. asd + compile.lisp wiring; `(asdf:load-system :nstores)`; `(list-api-routes)` shows the three.
+3. `select-pending-customers-for-tenant` + `approve-customer` + `reject-customer` + the PENDING guard. **DONE** (`9dcafae`)
+4. `nst-bl-cusadmapi.lisp` — 3 verbs, 3 action routes, 3 API bindings. **DONE** (`9dcafae`)
+5. asd + compile.lisp wiring; `(asdf:load-system :nstores)`; `(list-api-routes)` shows the three. **DONE**
 6. curl proof: pending → approve → 200; second approve → 409; reject without reason → 400.
-7. Admin page on the endpoints; sidebar fix.
-8. C1/C2 at the CUS registration call site; C3/C4 inside the two domain functions.
-9. Login gate + a "pending" sentence on the customer login page.
+7. Admin page on the endpoints; sidebar fix. **DONE** (modals → controller → same action route)
+8. C1/C2 at the CUS registration call site — **DONE** (C1 2026-10-23, C2 2026-12-27); C3/C4 inside the two domain functions — **← next**
+9. Login gate + a "pending" sentence on the customer login page. **NOT built** — C1/C2 promise a gate that does not exist yet.
 
 ## 11. Test recipe (after step 5)
 
