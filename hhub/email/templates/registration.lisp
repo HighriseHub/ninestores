@@ -204,6 +204,30 @@ One mail per registration, on the admin persona actor; the row is already commit
 			      body nil :persona :admin))))
       (and recipients t))))
 
+(defun send-customer-approved-email (customer company)
+  :documentation "Customer onboarding C3: the approval is committed; tell the buyer they can sign in.
+A mail failure must never roll back the approval."
+  (handler-case
+      (let ((to (slot-value customer 'email))
+	    (cmpname (and company (slot-value company 'name))))
+	(when (and to cmpname)
+	  (let* ((templ-str (nst-cached-email-template *HHUB-CUSTOMER-APPROVED-TEMPLATE-FILE*))
+		 (body (hhub-fill-email-template templ-str
+						 (list (cons "%CompanyName%" cmpname)
+						       (cons "%CustomerName%" (slot-value customer 'name))
+						       (cons "%CustomerPhone%" (slot-value customer 'phone))
+						       (cons "%ApprovedDate%" (current-date-string-ddmmyyyy))
+						       (cons "%LoginUrl%" (format nil "~A/hhub/hhubcustloginv2" *siteurl*))
+						       (cons "%SupportEmail%" *HHUBSUPPORTEMAIL*)))))
+	    (hhub-log-message (format nil "~&[customer-onboarding] C3 -> ~A (customer ~A, tenant ~A)~%"
+				      to (slot-value customer 'name) (slot-value company 'row-id)))
+	    (send-email-async to (format nil "Approved - you can sign in to ~A" cmpname)
+			      body nil :persona :customer))))
+    (error (c)
+      (hhub-log-message (format nil "~&[customer-onboarding] C3 FAILED for customer ~A: ~A~%"
+				(ignore-errors (slot-value customer 'name)) c))
+      nil)))
+
 (defun send-vendor-registered-email (vendor company)
   :documentation "Vendor onboarding E1: the row is committed, the company administrator holds the approval, and the vendor cannot sign in yet. A mail failure must never roll back the registration."
   (let ((to (slot-value vendor 'email))
