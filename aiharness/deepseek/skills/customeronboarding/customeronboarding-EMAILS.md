@@ -3,9 +3,9 @@
 **Read this when:** you are writing, wiring or reviewing a B2B buyer onboarding email — "which mail
 goes out when", "what tokens", "who approves", "why did the buyer get nothing".
 
-> **Status 2026-12-27: C1 and C2 BUILT and wired; C3–C4 SPEC ONLY.** The approval endpoints and
-> queue C2 links to are built (`9dcafae`). C3/C4 still wait on their templates.
-> Scope was narrowed to the customer slice: vendors/products/categories/profile are out.
+> **Status 2026-12-28: C1–C3 BUILT and wired; C4 SPEC ONLY.** The approval queue and its
+> approve/reject endpoints are built (`9dcafae`). C3 fires from the approval itself; C4 still waits
+> on its template. Scope was narrowed to the customer slice: vendors/products/categories/profile are out.
 
 ---
 
@@ -65,13 +65,23 @@ Send one mail per registration, never a digest — the latency is the bug. `%Pen
 
 ### C3 — `cust-approved.html` · "you can sign in now"
 
+**Status: BUILT 2026-12-28** — template + constant `*HHUB-CUSTOMER-APPROVED-TEMPLATE-FILE*`
++ `send-customer-approved-email` (`registration.lisp:207`) called from `approve-customer`
+(`nst-bl-Customer.lisp:794`) after `!update` returns a customer, queued `:persona :customer`.
+The sender is wrapped in `handler-case`; a mail failure logs `C3 FAILED` and never rolls back the approval.
+
 | | |
 |---|---|
-| Trigger | inside `approve-customer` (Phase-1 domain function), after `!update` succeeds |
+| Trigger | inside `approve-customer`, after `!update` succeeds |
 | To | the buyer |
 | Subject | `Approved - you can sign in to %CompanyName%` |
 | Tokens | `%CustomerName% %CompanyName% %CustomerPhone% %ApprovedDate% %LoginUrl% %SupportEmail%` |
-| Needs | steps 3–4 of `customeronboarding-ADMIN-API.md` (domain function + endpoint); login URL `/hhub/customer-login.html` |
+| Login link | `%LoginUrl%` = `<siteurl>/hhub/hhubcustloginv2` |
+| Audit | `[customer-onboarding] C3 -> <email> (customer … tenant …)` |
+
+Body mirrors E3: "approved on %ApprovedDate%", phone + one-time code, the account box with the
+sign-in URL, the three setup items (business profile, delivery address, first order), one
+"Sign in and start ordering" button, escape hatch.
 
 ### C4 — `cust-rejected.html` · "no, and why"
 
@@ -89,11 +99,11 @@ Send one mail per registration, never a digest — the latency is the bug. `%Pen
 
 ```
 register ──► C1 (buyer: "pending") ──► C2 (admin: "act")     ← both built
-admin approves ──► C3 (buyer: "live")                        ← C3 not built
+admin approves ──► C3 (buyer: "live")                        ← built
 admin rejects  ──► C4 (buyer: "why")                         ← C4 not built
 ```
 
-## 4. Deferred (do not build until C3–C4 are green)
+## 4. Deferred (do not build until C4 is green)
 
 `cust-profile-incomplete` (KYC nudge, needs a scheduler), credit-request mails, `cust-signin-help`
 (no status page), `cust-order-placed` (C7 — then wire it to `:persona :customer`, and the vendor

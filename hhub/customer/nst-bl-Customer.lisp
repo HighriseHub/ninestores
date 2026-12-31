@@ -792,14 +792,17 @@ The state machine is the law: only N/PENDING can be decided."
       (t nil))))
 
 (defun approve-customer (row-id ctx)
-  :documentation "Grant a pending B2B customer access: sets the login gate flags and records the
-approving administrator. C3 is not wired yet — the mail lands with the template."
+  :documentation "Grant a pending B2B customer access: sets the login gate flags, records the
+approving administrator, then queues C3. A mail failure must never roll back the approval."
   (let* ((company (domain-ctx-tenant ctx))
 	 (blocker (nst-customer-decision-blocker row-id company)))
     (or blocker
-	(!update 'nst-customer (princ-to-string row-id) ctx
-		 :approved-flag "Y" :approval-status "APPROVED"
-		 :approved-by (nst-customer-actor-phone ctx)))))
+	(let ((result (!update 'nst-customer (princ-to-string row-id) ctx
+			       :approved-flag "Y" :approval-status "APPROVED"
+			       :approved-by (nst-customer-actor-phone ctx))))
+	  (when (typep result 'nst-customer)
+	    (send-customer-approved-email result company))
+	  result))))
 
 (defun reject-customer (row-id ctx reason)
   :documentation "Refuse a pending B2B customer and store the reason the administrator gave.
