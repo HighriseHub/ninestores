@@ -28,16 +28,16 @@ There are two kinds of people involved in this marketplace. The Customers and Ve
 * For a detailed list of features please visit https://www.ninestores.in/pricing
 
 ** How to setup the repository. **
-* Procure a Ubuntu 24.0 server on Hyperscalers like AWS, GCP or MSFT Azure. 
+* Procure a Ubuntu 26.04 LTS server on Hyperscalers like AWS, GCP or MSFT Azure. 
 * Hardware Requirements: A Medium speed server with 8 GB RAM and 100 GB Secondary storage. 
 * We have hosted our site on AWS. You would need these AWS Services: EC2 for Compute, SES for Sending Email, SNS for sending SMS. (SMS sending in Indian subcontinent must be done in collaboration with VI https://www.vilpower.in/. This process is explained in details at AWS documentation https://docs.aws.amazon.com/sns/latest/dg/channels-sms-senderid-india.html. Will cost Rs.5900/per year with VI for registration.) 
-* Install SBCL on Ubuntu 20.02. 
-* Install Mysql 8.0
-* Install C-compiler using sudo apt-get install build-essentials
-* Install libmysqlclient if you want to run as a load balancing node in addition to the main server node. sudo apt-get install libmysqlclient. 
+* Install SBCL 2.7.0 on Ubuntu 26.04 LTS. 
+* Install MySQL 9.7 LTS.
+* Install C-compiler using sudo apt-get install build-essential
+* Install libmysqlclient-dev if you want to run as a load balancing node in addition to the main server node. sudo apt-get install libmysqlclient-dev. 
 * Install libuv as we use async IO operations. sudo apt-get install libuv1-dev. 
-* Install PM2 (Process Manager 2). sudo npm install pm2 -g. 
-* Install Node.js for sending SMS, Webpush Notifications, S3 Bucket : sudo apt-get install nodejs, sudo apt-get install npm
+* Install PM2 7.1 (Process Manager 2). sudo npm install pm2 -g. 
+* Install Node.js 26 LTS for sending SMS, Webpush Notifications, S3 Bucket : sudo apt-get install nodejs, sudo apt-get install npm
 * Install qrencode - sudo apt-get install qrencode
 * Install wget - sudo apt install wget - for downloading files through internet
 * Install wkhtmltopdf - sudo apt install wkhtmltopdf - for converting HTML files to PDF. 
