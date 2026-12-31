@@ -1,6 +1,6 @@
 ;;; nst-bl-conflodis2.lisp
 ;;;
-;;; Copyright (c) 2026 Nine Stores. All rights reserved.
+;;; Copyright (c) 2027 Nine Stores. All rights reserved.
 ;;;
 ;;; The Ring-2/3 ROUTE-ACTION DISPATCHER — Pāṇinian verb dispatch.
 ;;; Design: aiharness/deepseek/skills/knowledge/nst-bl-conflodis2-DESIGN.md

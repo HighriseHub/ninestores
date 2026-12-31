@@ -1,6 +1,6 @@
 ;;; nst-dbu-order-invariants.lisp — make two ORDER invariants STRUCTURAL (2026-10)
 ;;;
-;;; Copyright (c) 2026 Nine Stores. All rights reserved.
+;;; Copyright (c) 2027 Nine Stores. All rights reserved.
 ;;;
 ;;; Distributed under the MIT License. See LICENSE file in the project root.
 ;;;

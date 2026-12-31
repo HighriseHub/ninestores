@@ -1,6 +1,6 @@
 ;;; nst-dal-cusinv.lisp — CUSTOMER (INWARD) INVOICE REGISTER — DAL
 ;;;
-;;; Copyright (c) 2026 Nine Stores. All rights reserved. MIT License — see LICENSE.
+;;; Copyright (c) 2027 Nine Stores. All rights reserved. MIT License — see LICENSE.
 ;;;
 ;;; THE GRAMMAR: hhub/core/nst-bl-adhara.lisp. Tree 1 (island): nst-cinv,
 ;;; nst-cinv-itc-summary ← nst-domain-entity. Tree 2 (boundary): the three

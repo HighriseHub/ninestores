@@ -1,6 +1,6 @@
 ;;; nst-dal-vndvpm.lisp — Vendor payment-methods domain class + boundary models
 ;;;
-;;; Copyright (c) 2026 Nine Stores. All rights reserved.
+;;; Copyright (c) 2027 Nine Stores. All rights reserved.
 ;;;
 ;;; Distributed under the MIT License. See LICENSE file in the project root.
 ;;;
